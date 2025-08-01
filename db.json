@@ -1,0 +1,27 @@
+{
+  "users": [
+    {
+      "username": "Anderson",
+      "password": "33c0ebf44121d4a2bbb72b42925bdec7b5d4a89081b36839860cbc92258ce2d3"
+    }
+  ],
+  "alunos": [
+    {
+      "nome": "Anderson Luiz da Silva Júnior",
+      "nomeMae": "Verônica Magna da Silva",
+      "nomePai": "Anderson Luiz da Silva",
+      "dataNascimento": "2009-01-10",
+      "sexo": "Masculino",
+      "escola": "Colégio Maximus",
+      "serie": "2a Série",
+      "deficiencia": "Não",
+      "observacoes": "Nenhuma",
+      "codigo": "GZY-1799",
+      "CPF": "123.456.789-00",
+      "endereço": "Rua dos Alunos, 123",
+      "responsavelFinanceiro": "Maria Silva",
+      "matricula": "2021001",
+      "esportes": ["Futebol", "Vôlei"]
+    }
+  ]
+}
