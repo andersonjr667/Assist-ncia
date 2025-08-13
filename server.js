@@ -7,6 +7,7 @@ const crypto = require("crypto")
 
 const app = express()
 const PORT = process.env.PORT || 3000
+const { connectWhatsApp, agendarCobrancas } = require('./cobranca')
 
 // Middleware para CORS
 const corsOptions = {
@@ -83,6 +84,20 @@ function initDB() {
 
 // Inicializa o banco de dados
 const db = initDB()
+// Garante que o usuário Anderson sempre exista
+const usuarioPadrao = {
+  username: "Anderson",
+  password: "33c0ebf44121d4a2bbb72b42925bdec7b5d4a89081b36839860cbc92258ce2d3"
+}
+if (!db.users.some(u => u.username === usuarioPadrao.username)) {
+  db.users.push(usuarioPadrao)
+  try {
+    fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2))
+    console.log("Usuário Anderson criado automaticamente.")
+  } catch (err) {
+    console.error("Erro ao criar usuário Anderson:", err)
+  }
+}
 console.log("Banco de dados inicializado com sucesso!")
 console.log(`Alunos cadastrados: ${db.alunos.length}`)
 console.log(`Usuários cadastrados: ${db.users.length}`)
@@ -216,8 +231,8 @@ app.get("/pagamentos", (req, res) => {
   res.sendFile(path.join(__dirname, "pagamentos.html"))
 })
 
-// Rota de fallback para arquivos estáticos
-app.get("*", (req, res) => {
+// Rota de fallback para arquivos estáticos (Express 5.x compatível)
+app.use((req, res) => {
   const filePath = path.join(__dirname, req.path)
 
   // Verifica se o arquivo existe
@@ -246,10 +261,12 @@ app.get("/health", (req, res) => {
   })
 })
 
-app.listen(PORT, () => {
+app.listen(PORT, async () => {
   console.log(`🚀 Servidor rodando em http://localhost:${PORT}`)
   console.log(`💾 Banco de dados: ${DB_FILE}`)
   console.log(`👥 Usuários: ${db.users.length}`)
   console.log(`🎓 Alunos: ${db.alunos.length}`)
   console.log(`✅ Health check: http://localhost:${PORT}/health`)
+  await connectWhatsApp();
+  agendarCobrancas();
 })

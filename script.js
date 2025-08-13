@@ -1,35 +1,65 @@
 // --- Funções para integração com backend (db.json via API) ---
 async function getAlunosAPI() {
-  try {
-    const res = await fetch("http://localhost:3000/api/alunos")
-    if (!res.ok) {
-      console.warn("API alunos indisponível, usando localStorage.")
+  // Se rodando em localhost, usa só a API
+  if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+    try {
+      const res = await fetch("http://localhost:3000/api/alunos")
+      return await res.json()
+    } catch (err) {
+      console.error("Erro ao buscar alunos da API.", err)
+      return []
+    }
+  } else {
+    // Em produção, tenta API e faz fallback para localStorage
+    try {
+      const res = await fetch("/api/alunos")
+      if (!res.ok) {
+        console.warn("API alunos indisponível, usando localStorage.")
+        return getAlunosLocal()
+      }
+      setAlunosLocal([])
+      return await res.json()
+    } catch (err) {
+      console.warn("Erro ao buscar alunos da API, usando localStorage.", err)
       return getAlunosLocal()
     }
-    return await res.json()
-  } catch (err) {
-    console.warn("Erro ao buscar alunos da API, usando localStorage.", err)
-    return getAlunosLocal()
   }
 }
 
 async function addAlunoAPI(aluno) {
-  try {
-    const res = await fetch("http://localhost:3000/api/alunos", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(aluno),
-    })
-    if (!res.ok) {
-      console.warn("API alunos indisponível, salvando no localStorage.")
+  // Se rodando em localhost, usa só a API
+  if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+    try {
+      const res = await fetch("http://localhost:3000/api/alunos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(aluno),
+      })
+      return await res.json()
+    } catch (err) {
+      console.error("Erro ao adicionar aluno via API.", err)
+      return aluno // Simula o retorno da API
+    }
+  } else {
+    // Em produção, tenta API e faz fallback para localStorage
+    try {
+      const res = await fetch("/api/alunos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(aluno),
+      })
+      if (!res.ok) {
+        console.warn("API alunos indisponível, salvando no localStorage.")
+        addAlunoLocal(aluno)
+        return aluno // Simula o retorno da API
+      }
+      setAlunosLocal([])
+      return await res.json()
+    } catch (err) {
+      console.warn("Erro ao adicionar aluno via API, salvando no localStorage.", err)
       addAlunoLocal(aluno)
       return aluno // Simula o retorno da API
     }
-    return await res.json()
-  } catch (err) {
-    console.warn("Erro ao adicionar aluno via API, salvando no localStorage.", err)
-    addAlunoLocal(aluno)
-    return aluno // Simula o retorno da API
   }
 }
 
@@ -132,13 +162,11 @@ document.getElementById("cadastro-form").addEventListener("submit", async functi
     sexo: document.getElementById("sexo").value,
     escola: document.getElementById("escola").value.trim(),
     serie: document.getElementById("serie").value.trim(),
-    deficiencia: document.getElementById("deficiencia").value,
-    faixaSalarial: document.getElementById("faixaSalarial").value,
+  deficiencia: document.getElementById("deficiencia").value,
     observacoes: document.getElementById("observacoes").value.trim(),
     codigo: await gerarCodigoAluno(),
     endereco: document.getElementById("endereco").value.trim(),
-    telefone: document.getElementById("telefone").value.trim(),
-    email: document.getElementById("email").value.trim(),
+  telefone: document.getElementById("telefone").value.trim(),
     esportes: Array.from(document.querySelectorAll('input[name="esportes"]:checked')).map((el) => el.value),
   }
   await addAlunoAPI(aluno)
@@ -194,25 +222,49 @@ window.addEventListener("DOMContentLoaded", () => {
 })
 
 async function renderTabela() {
-  const alunos = await getAlunosAPI()
-  const tbody = document.getElementById("alunos-tbody")
-  tbody.innerHTML = ""
+  let alunos = [];
+  // Usa apenas API em localhost, fallback para localStorage em produção
+  if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+    try {
+      const res = await fetch("http://localhost:3000/api/alunos");
+      alunos = await res.json();
+    } catch {
+      alunos = [];
+    }
+  } else {
+    alunos = await getAlunosAPI();
+  }
+
+  const tbody = document.getElementById("alunos-tbody");
+  tbody.innerHTML = "";
+
+  if (!Array.isArray(alunos) || alunos.length === 0) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td colspan="10" class="text-center">Nenhum aluno cadastrado.</td>`;
+    tbody.appendChild(tr);
+    return;
+  }
+
   alunos.forEach((aluno, idx) => {
-    const tr = document.createElement("tr")
+    const esportes = Array.isArray(aluno.esportes) ? aluno.esportes.join(", ") : (aluno.esportes || "N/A");
+    const tr = document.createElement("tr");
     tr.innerHTML = `
-            <td>${aluno.codigo || "N/A"}</td>
-            <td>${aluno.nome}</td>
-            <td>${aluno.sexo}</td>
-            <td>${aluno.escola}</td>
-            <td>${aluno.serie}</td>
-            <td>${aluno.telefone || "N/A"}</td>
-            <td>
-                <button class="btn btn-primary btn-sm" onclick="mostrarDetalhe(${idx})">Detalhes</button>
-                <button class="btn btn-secondary btn-sm" onclick="mostrarFichaAluno(${idx})">Ficha</button>
-            </td>
-        `
-    tbody.appendChild(tr)
-  })
+      <td>${aluno.codigo || "N/A"}</td>
+      <td>${aluno.nome || "N/A"}</td>
+      <td>${aluno.cpf || "N/A"}</td>
+      <td>${aluno.sexo || "N/A"}</td>
+      <td>${aluno.escola || "N/A"}</td>
+      <td>${aluno.serie || "N/A"}</td>
+      <td>${esportes}</td>
+      <td>${aluno.telefone || "N/A"}</td>
+      <td>${aluno.statusPagamento || "N/A"}</td>
+      <td>
+        <button class="btn btn-primary btn-sm" onclick="mostrarDetalhe(${idx})">Detalhes</button>
+        <button class="btn btn-secondary btn-sm" onclick="mostrarFichaAluno(${idx})">Ficha</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
 }
 
 async function mostrarDetalhe(idx) {
@@ -221,23 +273,13 @@ async function mostrarDetalhe(idx) {
   document.getElementById("main-view").classList.add("d-none")
   document.getElementById("detalhe-view").classList.remove("d-none")
   const info = document.getElementById("detalhe-info")
-  info.innerHTML = `
-        <dt class="col-5">Nome</dt><dd class="col-7">${aluno.nome}</dd>
-        <dt class="col-5">Nome da Mãe</dt><dd class="col-7">${aluno.nomeMae}</dd>
-        <dt class="col-5">Nome do Pai</dt><dd class="col-7">${aluno.nomePai}</dd>
-        <dt class="col-5">Data de Nascimento</dt><dd class="col-7">${aluno.dataNascimento}</dd>
-        <dt class="col-5">Sexo</dt><dd class="col-7">${aluno.sexo}</dd>
-        <dt class="col-5">Escola</dt><dd class="col-7">${aluno.escola}</dd>
-        <dt class="col-5">Série</dt><dd class="col-7">${aluno.serie}</dd>
-        <dt class="col-5">Deficiência</dt><dd class="col-7">${aluno.deficiencia}</dd>
-        <dt class="col-5">Faixa Salarial</dt><dd class="col-7">${aluno.faixaSalarial}</dd>
-        <dt class="col-5">Observações</dt><dd class="col-7">${aluno.observacoes}</dd>
-        <dt class="col-5">Código do Aluno</dt><dd class="col-7">${aluno.codigo || "N/A"}</dd>
-        <dt class="col-5">Endereço</dt><dd class="col-7">${aluno.endereco || "N/A"}</dd>
-        <dt class="col-5">Telefone</dt><dd class="col-7">${aluno.telefone || "N/A"}</dd>
-        <dt class="col-5">Email</dt><dd class="col-7">${aluno.email || "N/A"}</dd>
-        <dt class="col-5">Esportes</dt><dd class="col-7">${aluno.esportes ? aluno.esportes.join(", ") : "Nenhum"}</dd>
-    `
+  let detalhes = `<strong>Nome:</strong> ${aluno.nome}<br>`;
+  detalhes += `<strong>Telefone:</strong> ${aluno.telefone || '-'}<br>`;
+  detalhes += `<strong>Status Pagamento:</strong> ${aluno.statusPagamento || '-'}<br>`;
+  // Gera código PIX (simulação, pode ser real se backend gerar)
+  const codigoPix = '00020126580014br.gov.bcb.pix0136' + (aluno.telefone || '') + '52040000530398654055.005802BR5920' + aluno.nome + '6009SAO PAULO62290525Pagamento mensal6304ABCD';
+  detalhes += `<div class='mt-3'><strong>Código PIX:</strong><br><span style='word-break:break-all;background:#f7fafc;padding:8px;border-radius:6px;display:inline-block;'>${codigoPix}</span><br><button class='btn btn-outline-success btn-copiar-pix mt-2' data-pix='${codigoPix}'>Copiar código PIX</button></div>`;
+  info.innerHTML = detalhes;
   renderHistorico(idx)
   document.getElementById("historico-form").onsubmit = (ev) => {
     ev.preventDefault()
